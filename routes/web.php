@@ -231,6 +231,15 @@ Route::group(['middleware' => ['auth', 'role:2'], 'as' => 'user.'], function () 
     Route::patch('/user/lead/{id}', [UserController::class, 'update1'])->name('lead.update');
     Route::get('/user/lead/delete/{id}', [UserController::class, 'delete1'])->name('lead.delete');
 
+    // Lead CRM
+    Route::get('/user/lead/kanban', [LeadCrmController::class, 'kanban'])->name('lead.kanban');
+    Route::post('/user/lead/kanban-update', [LeadCrmController::class, 'kanbanUpdate'])->name('lead.kanbanUpdate');
+    Route::get('/user/lead/analytics', [LeadCrmController::class, 'analytics'])->name('lead.analytics');
+    Route::get('/user/lead/{id}/detail', [LeadCrmController::class, 'show'])->name('lead.detail');
+    Route::post('/user/lead/{id}/notes', [LeadCrmController::class, 'storeNote'])->name('lead.storeNote');
+    Route::delete('/user/lead/{id}/notes/{noteId}', [LeadCrmController::class, 'deleteNote'])->name('lead.deleteNote');
+    Route::patch('/user/lead/{id}/update-field', [LeadCrmController::class, 'updateField'])->name('lead.updateField');
+
 });
 
 // Telecaller Routes
@@ -244,5 +253,14 @@ Route::group(['middleware' => ['auth', 'role:3'], 'as' => 'telecaller.'], functi
     Route::get('/telecaller/{id}/edit', [TelecallerController::class, 'edit'])->name('edit');
     Route::patch('/telecaller/{id}', [TelecallerController::class, 'update'])->name('update');
     Route::get('/telecaller/delete/{id}', [TelecallerController::class, 'delete'])->name('delete');
+
+    // Lead CRM
+    Route::get('/telecaller/lead/kanban', [LeadCrmController::class, 'kanban'])->name('lead.kanban');
+    Route::post('/telecaller/lead/kanban-update', [LeadCrmController::class, 'kanbanUpdate'])->name('lead.kanbanUpdate');
+    Route::get('/telecaller/lead/analytics', [LeadCrmController::class, 'analytics'])->name('lead.analytics');
+    Route::get('/telecaller/lead/{id}/detail', [LeadCrmController::class, 'show'])->name('lead.detail');
+    Route::post('/telecaller/lead/{id}/notes', [LeadCrmController::class, 'storeNote'])->name('lead.storeNote');
+    Route::delete('/telecaller/lead/{id}/notes/{noteId}', [LeadCrmController::class, 'deleteNote'])->name('lead.deleteNote');
+    Route::patch('/telecaller/lead/{id}/update-field', [LeadCrmController::class, 'updateField'])->name('lead.updateField');
 
 });

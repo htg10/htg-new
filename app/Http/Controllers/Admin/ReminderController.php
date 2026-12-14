@@ -17,12 +17,20 @@ class ReminderController extends Controller
         $today = now()->toDateString();
         $in30 = now()->addDays(30)->toDateString();
 
-        $upcoming = Products::with('entry')
+        $upcomingQuery = Products::with('entry')
             ->whereNotNull('expiry_date')
             ->whereDate('expiry_date', '>=', $today)
-            ->whereDate('expiry_date', '<=', $in30)
-            ->orderBy('expiry_date')
-            ->get();
+            ->whereDate('expiry_date', '<=', $in30);
+
+        if ($request->filled('search')) {
+            $s = $request->search;
+            $upcomingQuery->whereHas('entry', fn($q) => $q->where('company', 'like', "%{$s}%")
+                ->orWhere('contact', 'like', "%{$s}%")
+                ->orWhere('contactno', 'like', "%{$s}%"));
+        }
+
+        $totalUpcoming = (clone $upcomingQuery)->count();
+        $upcoming = $upcomingQuery->orderBy('expiry_date')->paginate(15);
 
         $expired = Products::with('entry')
             ->whereNotNull('expiry_date')
@@ -32,16 +40,19 @@ class ReminderController extends Controller
             ->get();
 
         $rules = ReminderRule::orderBy('sort_order')->get();
+        $templates = \App\Models\WhatsappTemplate::where('is_active', true)->orderBy('name')->get();
 
-        $totalUpcoming = $upcoming->count();
         $totalExpired = $expired->count();
         $sentToday = ReminderLog::whereDate('created_at', $today)->where('status', 'sent')->count();
         $failedToday = ReminderLog::whereDate('created_at', $today)->where('status', 'failed')->count();
 
-        $urgentCount = $upcoming->filter(fn($p) => $p->expiry_date <= now()->addDays(7)->toDateString())->count();
+        $urgentCount = Products::whereNotNull('expiry_date')
+            ->whereDate('expiry_date', '>=', $today)
+            ->whereDate('expiry_date', '<=', now()->addDays(7)->toDateString())
+            ->count();
 
         return view('admin.reminders.index', compact(
-            'upcoming', 'expired', 'rules',
+            'upcoming', 'expired', 'rules', 'templates',
             'totalUpcoming', 'totalExpired', 'sentToday', 'failedToday', 'urgentCount'
         ));
     }

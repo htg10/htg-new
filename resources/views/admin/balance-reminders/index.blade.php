@@ -285,7 +285,7 @@
 
 @endsection
 
-@section('js')
+@section('script')
     <script>
         function sendSingle(productId, company) {
             document.getElementById('sendSingleForm').action = '/admin/balance-reminders/send/' + productId;

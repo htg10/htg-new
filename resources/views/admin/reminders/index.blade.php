@@ -74,8 +74,10 @@
 
             <div class="row">
 
-                {{-- Reminder Rules --}}
+                {{-- Left Column: Rules + Recently Expired --}}
                 <div class="col-lg-5 mb-4">
+
+                    {{-- Reminder Rules --}}
                     <div class="card">
                         <div class="card-header d-flex align-items-center justify-content-between">
                             <span><i class="bx bx-bell me-1"></i> Reminder Rules</span>
@@ -137,13 +139,63 @@
                             @endforelse
                         </div>
                     </div>
+
+                    {{-- Recently Expired (moved here from right column) --}}
+                    @if ($expired->isNotEmpty())
+                        <div class="card mt-3">
+                            <div class="card-header">
+                                <i class="bx bx-error me-1 text-danger"></i> Recently Expired (Last 30 Days)
+                                <span class="badge bg-danger ms-1">{{ $totalExpired }}</span>
+                            </div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-hover mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Client</th>
+                                                <th>Product</th>
+                                                <th>Expired On</th>
+                                                <th>Days Ago</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach ($expired->take(15) as $product)
+                                                <tr>
+                                                    <td>
+                                                        <span class="htg-tenant__name">{{ $product->entry->company ?? '—' }}</span>
+                                                        <span class="htg-tenant__unit">{{ $product->entry->contact ?? '' }}</span>
+                                                    </td>
+                                                    <td>{{ $product->product_name }}</td>
+                                                    <td>{{ \Carbon\Carbon::parse($product->expiry_date)->format('d M Y') }}</td>
+                                                    <td>
+                                                        <span class="htg-pill htg-pill--bad">
+                                                            {{ abs((int) now()->diffInDays($product->expiry_date)) }}d ago
+                                                        </span>
+                                                    </td>
+                                                </tr>
+                                            @endforeach
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    @endif
+
                 </div>
 
-                {{-- Upcoming Expirations --}}
+                {{-- Right Column: Upcoming Expirations --}}
                 <div class="col-lg-7 mb-4">
                     <div class="card">
-                        <div class="card-header">
-                            <i class="bx bx-time-five me-1"></i> Upcoming Expirations (Next 30 Days)
+                        <div class="card-header d-flex align-items-center justify-content-between">
+                            <span><i class="bx bx-time-five me-1"></i> Upcoming Expirations (Next 30 Days)</span>
+                            <form method="GET" action="{{ route('admin.reminders.index') }}" class="d-flex gap-2" style="max-width:280px">
+                                <input type="text" name="search" class="form-control form-control-sm" placeholder="Search client, phone..."
+                                    value="{{ request('search') }}">
+                                <button class="btn btn-sm btn-primary"><i class="bx bx-search"></i></button>
+                                @if(request('search'))
+                                    <a href="{{ route('admin.reminders.index') }}" class="btn btn-sm btn-light"><i class="bx bx-x"></i></a>
+                                @endif
+                            </form>
                         </div>
                         <div class="card-body p-0">
                             @if ($upcoming->isEmpty())
@@ -214,49 +266,12 @@
                                         </tbody>
                                     </table>
                                 </div>
+                                <div class="p-3">
+                                    {{ $upcoming->withQueryString()->links() }}
+                                </div>
                             @endif
                         </div>
                     </div>
-
-                    {{-- Recently Expired --}}
-                    @if ($expired->isNotEmpty())
-                        <div class="card mt-3">
-                            <div class="card-header">
-                                <i class="bx bx-error me-1 text-danger"></i> Recently Expired (Last 30 Days)
-                            </div>
-                            <div class="card-body p-0">
-                                <div class="table-responsive">
-                                    <table class="table table-hover mb-0">
-                                        <thead class="table-light">
-                                            <tr>
-                                                <th>Client</th>
-                                                <th>Product</th>
-                                                <th>Expired On</th>
-                                                <th>Days Ago</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            @foreach ($expired->take(10) as $product)
-                                                <tr>
-                                                    <td>
-                                                        <span class="htg-tenant__name">{{ $product->entry->company ?? '—' }}</span>
-                                                        <span class="htg-tenant__unit">{{ $product->entry->contact ?? '' }}</span>
-                                                    </td>
-                                                    <td>{{ $product->product_name }}</td>
-                                                    <td>{{ \Carbon\Carbon::parse($product->expiry_date)->format('d M Y') }}</td>
-                                                    <td>
-                                                        <span class="htg-pill htg-pill--bad">
-                                                            {{ (int) now()->diffInDays($product->expiry_date) }}d ago
-                                                        </span>
-                                                    </td>
-                                                </tr>
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        </div>
-                    @endif
                 </div>
 
             </div>
@@ -310,8 +325,13 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">WhatsApp Template Name</label>
-                            <input type="text" name="wa_template_name" class="form-control" placeholder="Leave blank for text message">
+                            <label class="form-label">WhatsApp Template</label>
+                            <select name="wa_template_name" class="form-select">
+                                <option value="">Select template (optional)</option>
+                                @foreach ($templates as $tpl)
+                                    <option value="{{ $tpl->name }}">{{ $tpl->name }} ({{ $tpl->language }})</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">SMS DLT Template ID</label>
@@ -376,8 +396,13 @@
                             </div>
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">WhatsApp Template Name</label>
-                            <input type="text" name="wa_template_name" id="edit-wa-tpl" class="form-control">
+                            <label class="form-label">WhatsApp Template</label>
+                            <select name="wa_template_name" id="edit-wa-tpl" class="form-select">
+                                <option value="">Select template (optional)</option>
+                                @foreach ($templates as $tpl)
+                                    <option value="{{ $tpl->name }}">{{ $tpl->name }} ({{ $tpl->language }})</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">SMS DLT Template ID</label>
@@ -395,7 +420,7 @@
 
 @endsection
 
-@section('js')
+@section('script')
     <script>
         function editRule(rule) {
             document.getElementById('editRuleForm').action = '/admin/reminders/rule/' + rule.id;

@@ -126,8 +126,12 @@ class WhatsappChatController extends Controller
         $phone = preg_replace('/[^0-9]/', '', $validated['phone']);
         if (strlen($phone) === 10) $phone = '91' . $phone;
 
+        $template = WhatsappTemplate::where('name', $validated['template_name'])->first();
+        $language = $template->language ?? 'en';
+
         $wa = new WhatsappService();
 
+        $params = [];
         $components = [];
         if (!empty($validated['template_params'])) {
             $params = array_map('trim', explode(',', $validated['template_params']));
@@ -138,17 +142,19 @@ class WhatsappChatController extends Controller
         $result = $wa->sendTemplate(
             $phone,
             $validated['template_name'],
-            'en',
+            $language,
             $components,
             $validated['contact_name'] ?? null,
         );
+
+        $content = $this->resolveTemplateBody($template, $params);
 
         $msg = WhatsappMessage::create([
             'phone' => $phone,
             'contact_name' => $validated['contact_name'] ?? null,
             'direction' => 'out',
             'message_type' => 'template',
-            'content' => '[Template: ' . $validated['template_name'] . ']',
+            'content' => $content,
             'wa_message_id' => $result['wa_message_id'] ?? null,
             'status' => $result['success'] ? 'sent' : 'failed',
             'sent_by' => auth()->id(),
@@ -374,6 +380,31 @@ class WhatsappChatController extends Controller
             return '+91 ' . substr($num, 0, 5) . ' ' . substr($num, 5);
         }
         return '+' . $phone;
+    }
+
+    protected function resolveTemplateBody(?WhatsappTemplate $template, array $params = []): string
+    {
+        if (!$template || !is_array($template->components)) {
+            return '[Template: ' . ($template->name ?? 'unknown') . ']';
+        }
+
+        $body = '';
+        foreach ($template->components as $component) {
+            if (($component['type'] ?? '') === 'BODY') {
+                $body = $component['text'] ?? '';
+                break;
+            }
+        }
+
+        if (!$body) {
+            return '[Template: ' . $template->name . ']';
+        }
+
+        foreach ($params as $i => $value) {
+            $body = str_replace('{{' . ($i + 1) . '}}', $value, $body);
+        }
+
+        return $body;
     }
 
     public function searchContacts(Request $request)

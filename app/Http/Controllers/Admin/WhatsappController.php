@@ -118,7 +118,11 @@ class WhatsappController extends Controller
 
         $wa = new WhatsappService();
 
+        $params = [];
         if ($validated['type'] === 'template') {
+            $template = WhatsappTemplate::where('name', $validated['template_name'])->first();
+            $language = $template->language ?? 'en';
+
             $components = [];
             if (!empty($validated['template_params'])) {
                 $params = array_map('trim', explode(',', $validated['template_params']));
@@ -129,7 +133,7 @@ class WhatsappController extends Controller
             $result = $wa->sendTemplate(
                 $validated['phone'],
                 $validated['template_name'],
-                'en',
+                $language,
                 $components,
                 $validated['name'] ?? null,
                 $validated['context_type'] ?? null,
@@ -148,14 +152,17 @@ class WhatsappController extends Controller
         $phone = preg_replace('/[^0-9]/', '', $validated['phone']);
         if (strlen($phone) === 10) $phone = '91' . $phone;
 
+        $content = $validated['message'] ?? '';
+        if ($validated['type'] === 'template') {
+            $content = $this->resolveTemplateBody($template ?? null, $validated['template_name'], $params);
+        }
+
         WhatsappMessage::create([
             'phone' => $phone,
             'contact_name' => $validated['name'] ?? null,
             'direction' => 'out',
             'message_type' => $validated['type'],
-            'content' => $validated['type'] === 'template'
-                ? '[Template: ' . $validated['template_name'] . ']'
-                : $validated['message'],
+            'content' => $content,
             'wa_message_id' => $result['wa_message_id'] ?? null,
             'status' => $result['success'] ? 'sent' : 'failed',
             'sent_by' => auth()->id(),
@@ -195,5 +202,30 @@ class WhatsappController extends Controller
         $totalFailed = WhatsappLog::where('status', 'failed')->count();
 
         return view('admin.whatsapp.logs', compact('logs', 'totalSent', 'totalFailed'));
+    }
+
+    protected function resolveTemplateBody(?WhatsappTemplate $template, string $templateName, array $params = []): string
+    {
+        if (!$template || !is_array($template->components)) {
+            return '[Template: ' . $templateName . ']';
+        }
+
+        $body = '';
+        foreach ($template->components as $component) {
+            if (($component['type'] ?? '') === 'BODY') {
+                $body = $component['text'] ?? '';
+                break;
+            }
+        }
+
+        if (!$body) {
+            return '[Template: ' . $templateName . ']';
+        }
+
+        foreach ($params as $i => $value) {
+            $body = str_replace('{{' . ($i + 1) . '}}', $value, $body);
+        }
+
+        return $body;
     }
 }

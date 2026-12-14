@@ -219,6 +219,7 @@ function openChat(phone, name, company) {
     document.getElementById('chatSidebar').classList.remove('is-open');
 
     loadMessages(phone);
+    startPolling();
 }
 
 async function loadMessages(phone) {
@@ -264,6 +265,7 @@ function renderMessage(msg) {
     const bubbleClass = isOut ? 'htg-chat__bubble--out' : 'htg-chat__bubble--in';
 
     let content = escapeHtml(msg.content || '');
+    content = content.replace(/\n/g, '<br>');
     content = linkify(content);
 
     return `
@@ -358,13 +360,126 @@ async function sendMessage() {
 }
 
 function updateContactList(phone, message, time) {
-    const contact = document.querySelector(`.htg-chat__contact[data-phone="${phone}"]`);
-    if (contact) {
+    let contact = document.querySelector(`.htg-chat__contact[data-phone="${phone}"]`);
+    const list = document.getElementById('contactsList');
+
+    if (!contact) {
+        // Remove "No conversations yet" empty state
+        const emptyState = list.querySelector('.htg-chat__empty-contacts');
+        if (emptyState) emptyState.remove();
+
+        const displayName = currentName || formatPhoneDisplay(phone);
+        const initial = displayName.charAt(0).toUpperCase();
+        const el = document.createElement('div');
+        el.className = 'htg-chat__contact is-active';
+        el.dataset.phone = phone;
+        el.dataset.name = displayName;
+        el.setAttribute('onclick', `openChat('${phone}', '${escapeAttr(displayName)}', '${escapeAttr(currentCompany)}')`);
+        el.innerHTML = `
+            <div class="htg-chat__avatar"><span>${initial}</span></div>
+            <div class="htg-chat__contact-info">
+                <div class="htg-chat__contact-top">
+                    <strong class="htg-chat__contact-name">${escapeHtml(displayName)}</strong>
+                    <span class="htg-chat__contact-time">${time}</span>
+                </div>
+                <div class="htg-chat__contact-bottom">
+                    <span class="htg-chat__contact-preview">
+                        <i class="bx bx-check" style="font-size:16px;vertical-align:-2px"></i> ${escapeHtml(message).substring(0, 50)}
+                    </span>
+                </div>
+            </div>
+        `;
+        list.prepend(el);
+    } else {
         const preview = contact.querySelector('.htg-chat__contact-preview');
-        if (preview) preview.innerHTML = `<i class="bx bx-check-double" style="font-size:16px;vertical-align:-2px;color:var(--htg-accent)"></i> ${escapeHtml(message).substring(0, 50)}`;
+        if (preview) preview.innerHTML = `<i class="bx bx-check" style="font-size:16px;vertical-align:-2px"></i> ${escapeHtml(message).substring(0, 50)}`;
         const timeEl = contact.querySelector('.htg-chat__contact-time');
         if (timeEl) timeEl.textContent = time;
-        contact.parentNode.prepend(contact);
+        list.prepend(contact);
+    }
+}
+
+function formatPhoneDisplay(phone) {
+    if (phone.length === 12 && phone.startsWith('91')) {
+        const num = phone.slice(2);
+        return '+91 ' + num.slice(0, 5) + ' ' + num.slice(5);
+    }
+    return '+' + phone;
+}
+
+// Poll for message status updates and new incoming messages
+let pollInterval = null;
+
+function startPolling() {
+    stopPolling();
+    pollInterval = setInterval(async () => {
+        if (!currentPhone) return;
+        try {
+            const res = await fetch(`/admin/whatsapp/chat/${currentPhone}/messages`);
+            const data = await res.json();
+
+            // Update status ticks on existing outbound messages
+            data.messages.forEach(msg => {
+                if (msg.direction !== 'out') return;
+                const bubbles = document.querySelectorAll('.htg-chat__bubble--out');
+                bubbles.forEach(bubble => {
+                    const meta = bubble.querySelector('.htg-chat__bubble-meta');
+                    if (!meta) return;
+                    const timeInBubble = meta.textContent.trim().split('\n')[0].trim();
+                    if (timeInBubble.includes(msg.time)) {
+                        const icon = meta.querySelector('i');
+                        const newIcon = getStatusIconHtml(msg.status);
+                        if (icon && icon.outerHTML !== newIcon) {
+                            icon.outerHTML = newIcon;
+                        }
+                    }
+                });
+            });
+
+            // Check for new incoming messages
+            const container = document.getElementById('chatMessages');
+            const existingBubbles = container.querySelectorAll('.htg-chat__bubble');
+            const existingCount = existingBubbles.length - container.querySelectorAll('.htg-chat__date-sep').length;
+
+            if (data.messages.length > existingCount) {
+                // New messages arrived — reload the chat
+                container.innerHTML = '';
+                let lastDate = '';
+                data.messages.forEach(msg => {
+                    if (msg.date !== lastDate) {
+                        lastDate = msg.date;
+                        container.innerHTML += `<div class="htg-chat__date-sep"><span>${msg.date}</span></div>`;
+                    }
+                    container.innerHTML += renderMessage(msg);
+                });
+                container.scrollTop = container.scrollHeight;
+
+                // Update sidebar with latest message
+                const lastMsg = data.messages[data.messages.length - 1];
+                if (lastMsg) {
+                    updateContactList(currentPhone, lastMsg.content || '', lastMsg.time);
+                }
+            }
+        } catch (e) {
+            // Silently ignore polling errors
+        }
+    }, 10000);
+}
+
+function stopPolling() {
+    if (pollInterval) {
+        clearInterval(pollInterval);
+        pollInterval = null;
+    }
+}
+
+function getStatusIconHtml(status) {
+    switch (status) {
+        case 'read': return '<i class="bx bx-check-double" style="color:#53bdeb"></i>';
+        case 'delivered': return '<i class="bx bx-check-double"></i>';
+        case 'sent': return '<i class="bx bx-check"></i>';
+        case 'failed': return '<i class="bx bx-error" style="color:var(--htg-bad)"></i>';
+        default: return '<i class="bx bx-check"></i>';
     }
 }
 
@@ -534,7 +649,8 @@ async function sendTemplateMsg() {
                 if (meta) meta.innerHTML = `${timeStr} <i class="bx bx-error" style="color:var(--htg-bad)"></i>`;
             }
         }
-        updateContactList(currentPhone, '[Template: ' + templateName + ']', timeStr);
+        const previewText = (data.message && data.message.content) ? data.message.content.substring(0, 50) : '[Template: ' + templateName + ']';
+        updateContactList(currentPhone, previewText, timeStr);
     } catch (e) {
         const tempEl = document.getElementById(tempId);
         if (tempEl) {

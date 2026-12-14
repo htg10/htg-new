@@ -62,29 +62,15 @@ class DashboardController extends Controller
             $query->whereMonth('date', $request->month);
         }
 
-        if ($request->has('inputState') && !empty($request->inputState)) {
+        if ($request->filled('inputState')) {
             if ($request->inputState === 'Expired') {
-                // $query->whereHas('product', function ($query) {
-                //     $query->where('expiry_date', '<', now());
-                // });
-
-                if ($request->has('expiry_month') && $request->has('expiry_year')) {
-                    $expiryMonth = $request->expiry_month;
-                    $expiryYear = $request->expiry_year;
-
-                    $query->whereHas('product', function ($query) use ($expiryMonth, $expiryYear) {
-                        $query->whereMonth('expiry_date', $expiryMonth)
-                            ->whereYear('expiry_date', $expiryYear);
-                    });
-                } else {
-                    // Default expired (already expired)
-                    $query->whereHas('product', function ($query) {
-                        $query->where('expiry_date', '<', now());
-                    });
-                }
+                $query->whereHas('product', function ($q) {
+                    $q->whereNotNull('expiry_date')
+                      ->whereDate('expiry_date', '<', now()->toDateString());
+                });
             } elseif ($request->inputState === 'Pending') {
-                $query->whereHas('product', function ($query) {
-                    $query->whereRaw('total_amount - paid_amount > 0');
+                $query->whereHas('product', function ($q) {
+                    $q->whereColumn('paid_amount', '<', 'total_amount');
                 });
             }
         }
@@ -480,12 +466,13 @@ class DashboardController extends Controller
                 );
 
                 if ($product['paid_amount'] > 0) {
+                    $bank = !empty($product['payment_bank']) ? $product['payment_bank'] : $request->input('payment');
                     PaymentHistory::create([
                         'entry_id' => $entry->id,
                         'product_id' => $updatedProduct->id,
                         'product_name' => $product['name'],
                         'amount' => $product['paid_amount'],
-                        'payment_bank' => $product['payment_bank'] ?? null,
+                        'payment_bank' => $bank,
                         'payment_date' => Carbon::now()->format('Y-m-d'),
                     ]);
                 }

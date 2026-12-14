@@ -23,7 +23,19 @@ class LeadCrmController extends Controller
         }
         $services = is_array($services) ? $services : [];
 
-        return view('admin.leads.detail', compact('lead', 'users', 'services'));
+        $roleId = Auth::user()->role_id;
+        $leadBaseUrl = match ($roleId) {
+            2 => '/user/lead',
+            3 => '/telecaller/lead',
+            default => '/admin/lead',
+        };
+        $routePrefix = match ($roleId) {
+            2 => 'user.',
+            3 => 'telecaller.',
+            default => 'admin.',
+        };
+
+        return view('admin.leads.detail', compact('lead', 'users', 'services', 'leadBaseUrl', 'routePrefix'));
     }
 
     public function storeNote(Request $request, $id)
@@ -131,7 +143,19 @@ class LeadCrmController extends Controller
             $grouped[$status] = $leads->filter(fn($l) => strtolower(trim($l->deal_status ?? '')) === $status)->values();
         }
 
-        return view('admin.leads.kanban', compact('grouped', 'columns', 'users'));
+        $roleId = Auth::user()->role_id;
+        $routePrefix = match ($roleId) {
+            2 => 'user.',
+            3 => 'telecaller.',
+            default => 'admin.',
+        };
+        $leadBaseUrl = match ($roleId) {
+            2 => '/user/lead',
+            3 => '/telecaller/lead',
+            default => '/admin/lead',
+        };
+
+        return view('admin.leads.kanban', compact('grouped', 'columns', 'users', 'routePrefix', 'leadBaseUrl'));
     }
 
     public function kanbanUpdate(Request $request)
@@ -205,10 +229,17 @@ class LeadCrmController extends Controller
 
         $recentNotes = LeadNote::with(['user', 'lead'])->latest()->limit(10)->get();
 
+        $roleId = Auth::user()->role_id;
+        $routePrefix = match ($roleId) {
+            2 => 'user.',
+            3 => 'telecaller.',
+            default => 'admin.',
+        };
+
         return view('admin.leads.analytics', compact(
             'total', 'closed', 'pending', 'followUp', 'lost', 'conversionRate',
             'thisMonthLeads', 'lastMonthLeads', 'overdue', 'meetingsToday', 'meetingsWeek',
-            'byBdm', 'byInterest', 'recentNotes'
+            'byBdm', 'byInterest', 'recentNotes', 'routePrefix'
         ));
     }
 }

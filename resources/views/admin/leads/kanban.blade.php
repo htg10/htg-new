@@ -22,10 +22,22 @@
                                     <option value="{{ $bdm->id }}" {{ request('bdm_id') == $bdm->id ? 'selected' : '' }}>{{ $bdm->name }}</option>
                                 @endforeach
                             </select>
-                            <a href="{{ route('admin.lead.index') }}" class="btn btn-light btn-sm">
+                            @php
+                                $listRoute = match (Auth::user()->role_id) {
+                                    2 => 'user.lead.index',
+                                    3 => 'telecaller.index',
+                                    default => 'admin.lead.index',
+                                };
+                                $createUrl = match (Auth::user()->role_id) {
+                                    2 => '/user/lead/create',
+                                    3 => '/telecaller/create',
+                                    default => '/admin/lead/create',
+                                };
+                            @endphp
+                            <a href="{{ route($listRoute) }}" class="btn btn-light btn-sm">
                                 <i class="bx bx-list-ul me-1"></i>List View
                             </a>
-                            <a href="/admin/lead/create" class="btn btn-primary btn-sm">
+                            <a href="{{ $createUrl }}" class="btn btn-primary btn-sm">
                                 <i class="bx bx-plus me-1"></i>Add Lead
                             </a>
                         </div>
@@ -60,7 +72,7 @@
 
                                 <div class="htg-kanban__card" draggable="true" data-lead-id="{{ $lead->id }}"
                                      ondragstart="kanbanDragStart(event)" ondragend="kanbanDragEnd(event)">
-                                    <a href="{{ route('admin.lead.detail', $lead->id) }}" class="htg-kanban__card-link">
+                                    <a href="{{ route($routePrefix . 'lead.detail', $lead->id) }}" class="htg-kanban__card-link">
                                         <strong>{{ $lead->business ?: '—' }}</strong>
                                         <span class="htg-kanban__name">{{ $lead->name }}</span>
                                     </a>
@@ -87,10 +99,10 @@
                                     <div class="htg-kanban__card-foot">
                                         <span class="text-muted" style="font-size:11px">{{ $lead->user->name ?? '—' }}</span>
                                         <div class="htg-kanban__card-actions">
-                                            @if ($mobileDigits)
+                                            @if ($mobileDigits && Auth::user()->role_id == 1)
                                                 <a href="{{ route('admin.whatsapp.chat') }}?phone={{ $waNumber }}&name={{ urlencode($lead->name ?? $lead->business ?? '') }}" title="WhatsApp" class="htg-kanban__action is-wa"><i class="bx bxl-whatsapp"></i></a>
                                             @endif
-                                            <a href="{{ route('admin.lead.detail', $lead->id) }}" title="View" class="htg-kanban__action"><i class="bx bx-show"></i></a>
+                                            <a href="{{ route($routePrefix . 'lead.detail', $lead->id) }}" title="View" class="htg-kanban__action"><i class="bx bx-show"></i></a>
                                         </div>
                                     </div>
                                 </div>
@@ -107,6 +119,7 @@
 @section('script')
 <script>
 const CSRF = '{{ csrf_token() }}';
+const LEAD_BASE = '{{ $leadBaseUrl }}';
 let draggedCard = null;
 
 function kanbanDragStart(e) {
@@ -145,7 +158,7 @@ async function kanbanDrop(e) {
     col.appendChild(draggedCard);
     updateColumnCounts();
 
-    await fetch('/admin/lead/kanban-update', {
+    await fetch(LEAD_BASE + '/kanban-update', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
         body: JSON.stringify({ lead_id: leadId, status: newStatus })

@@ -136,7 +136,9 @@
                                                                                                                             ">
                                                 {{ ucwords($telecaller->deal_status) }}
                                             </td>
-                                            <td>
+                                            <td style="white-space:nowrap;">
+                                                <a href="{{ route('user.lead.detail', $telecaller->id) }}"
+                                                    class="btn btn-soft-primary btn-sm waves-effect waves-light" title="View Detail"><i class="bx bx-show"></i></a>
                                                 <a href="{{ route('user.lead.edit', $telecaller->id) }}"
                                                     class="btn btn-soft-info btn-sm waves-effect waves-light"><img
                                                         src="{{ asset('assets/icons/edit.svg') }}" alt=""></a>

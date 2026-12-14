@@ -27,6 +27,21 @@
 
         $today = \Carbon\Carbon::today();
         $followOverdue = $status === 'follow up' && !empty($lead->follow_up_date) && \Carbon\Carbon::parse($lead->follow_up_date)->lt($today);
+
+        $routePrefix = $routePrefix ?? 'admin.';
+        $leadBaseUrl = $leadBaseUrl ?? '/admin/lead';
+        $roleId = Auth::user()->role_id;
+
+        $backRoute = match ($roleId) {
+            2 => 'user.lead.index',
+            3 => 'telecaller.index',
+            default => 'admin.lead.index',
+        };
+        $editRoute = match ($roleId) {
+            2 => 'user.lead.edit',
+            3 => 'telecaller.edit',
+            default => 'admin.lead.edit',
+        };
     @endphp
 
     <div class="page-content">
@@ -36,15 +51,15 @@
                 <div class="col-12">
                     <div class="page-title-box d-sm-flex align-items-center justify-content-between">
                         <h4 class="mb-sm-0 font-size-18">
-                            <a href="{{ route('admin.lead.index') }}" class="text-muted me-1"><i class="bx bx-arrow-back"></i></a>
+                            <a href="{{ route($backRoute) }}" class="text-muted me-1"><i class="bx bx-arrow-back"></i></a>
                             Lead Detail
                         </h4>
                         <div class="d-flex gap-2">
-                            <a href="{{ route('admin.lead.edit', $lead->id) }}" class="btn btn-soft-info btn-sm">
+                            <a href="{{ route($editRoute, $lead->id) }}" class="btn btn-soft-info btn-sm">
                                 <i class="bx bx-edit me-1"></i>Edit
                             </a>
-                            @if ($status === 'deal closed')
-                                <a href="{{ route('entry.fromLead', $lead->id) }}" class="btn btn-success btn-sm">
+                            @if ($status === 'deal closed' && $roleId != 3)
+                                <a href="{{ route($roleId == 2 ? 'user.entry.fromLead' : 'entry.fromLead', $lead->id) }}" class="btn btn-success btn-sm">
                                     <i class="bx bx-file me-1"></i>Create Contract
                                 </a>
                             @endif
@@ -79,12 +94,14 @@
                                         <i class="bx bx-phone-call"></i>
                                         <span>Call</span>
                                     </a>
-                                    <a href="{{ route('admin.whatsapp.chat') }}?phone={{ $waNumber }}&name={{ urlencode($lead->name ?? $lead->business ?? '') }}" class="htg-quick-action is-wa" title="WhatsApp">
-                                        <i class="bx bxl-whatsapp"></i>
-                                        <span>WhatsApp</span>
-                                    </a>
+                                    @if ($roleId == 1)
+                                        <a href="{{ route('admin.whatsapp.chat') }}?phone={{ $waNumber }}&name={{ urlencode($lead->name ?? $lead->business ?? '') }}" class="htg-quick-action is-wa" title="WhatsApp">
+                                            <i class="bx bxl-whatsapp"></i>
+                                            <span>WhatsApp</span>
+                                        </a>
+                                    @endif
                                 @endif
-                                <a href="{{ route('admin.lead.edit', $lead->id) }}" class="htg-quick-action" title="Edit">
+                                <a href="{{ route($editRoute, $lead->id) }}" class="htg-quick-action" title="Edit">
                                     <i class="bx bx-edit"></i>
                                     <span>Edit</span>
                                 </a>
@@ -257,6 +274,7 @@
 <script>
 const LEAD_ID = {{ $lead->id }};
 const CSRF = '{{ csrf_token() }}';
+const LEAD_BASE = '{{ $leadBaseUrl }}';
 let selectedType = 'note';
 
 function selectNoteType(btn) {
@@ -273,7 +291,7 @@ async function submitNote() {
     btn.disabled = true;
 
     try {
-        const res = await fetch(`/admin/lead/${LEAD_ID}/notes`, {
+        const res = await fetch(`${LEAD_BASE}/${LEAD_ID}/notes`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' },
             body: JSON.stringify({ content, type: selectedType })
@@ -325,7 +343,7 @@ function createTimelineItem(note) {
 
 async function deleteNote(noteId) {
     if (!confirm('Delete this activity?')) return;
-    const res = await fetch(`/admin/lead/${LEAD_ID}/notes/${noteId}`, {
+    const res = await fetch(`${LEAD_BASE}/${LEAD_ID}/notes/${noteId}`, {
         method: 'DELETE',
         headers: { 'X-CSRF-TOKEN': CSRF, 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
     });
@@ -337,7 +355,7 @@ async function deleteNote(noteId) {
 }
 
 async function updateLeadField(field, value) {
-    const res = await fetch(`/admin/lead/${LEAD_ID}/update-field`, {
+    const res = await fetch(`${LEAD_BASE}/${LEAD_ID}/update-field`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': CSRF },
         body: JSON.stringify({ field, value })

@@ -16,10 +16,17 @@
                             <span class="htg-page-sub">Pipeline health, team performance, and activity feed</span>
                         </h4>
                         <div class="d-flex gap-2">
-                            <a href="{{ route('admin.lead.kanban') }}" class="btn btn-light btn-sm">
+                            <a href="{{ route($routePrefix . 'lead.kanban') }}" class="btn btn-light btn-sm">
                                 <i class="bx bx-columns me-1"></i>Kanban
                             </a>
-                            <a href="{{ route('admin.lead.index') }}" class="btn btn-light btn-sm">
+                            @php
+                                $listRoute = match (Auth::user()->role_id) {
+                                    2 => 'user.lead.index',
+                                    3 => 'telecaller.index',
+                                    default => 'admin.lead.index',
+                                };
+                            @endphp
+                            <a href="{{ route($listRoute) }}" class="btn btn-light btn-sm">
                                 <i class="bx bx-list-ul me-1"></i>All Leads
                             </a>
                         </div>
@@ -212,7 +219,7 @@
                                                     <strong>{{ $note->user->name ?? '—' }}</strong>
                                                     <span class="text-muted">logged a {{ str_replace('_', ' ', $note->type) }}</span>
                                                     @if ($note->lead)
-                                                        <span>on <a href="{{ route('admin.lead.detail', $note->telecaller_id) }}">{{ $note->lead->business ?: $note->lead->name }}</a></span>
+                                                        <span>on <a href="{{ route($routePrefix . 'lead.detail', $note->telecaller_id) }}">{{ $note->lead->business ?: $note->lead->name }}</a></span>
                                                     @endif
                                                 </div>
                                                 <small class="text-muted">{{ $note->created_at->diffForHumans() }}</small>

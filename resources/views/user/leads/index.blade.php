@@ -179,7 +179,11 @@
                                                 </form>
                                             </td>
 
-                                            <td>
+                                            <td style="white-space:nowrap;">
+                                                <a href="{{ route('user.lead.detail', $lead->id) }}"
+                                                    class="btn btn-soft-info btn-sm" title="View Detail">
+                                                    <i class="bx bx-show"></i>
+                                                </a>
                                                 @if ($lead->deal_status === 'deal closed')
                                                     <a href="{{ route('user.entry.fromLead', $lead->id) }}"
                                                         class="btn btn-success btn-sm">
